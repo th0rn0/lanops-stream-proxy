@@ -84,23 +84,26 @@ func main() {
 	go func() {
 		c := time.Tick(7 * time.Second)
 		for range c {
-			err := mediamtxClient.SyncStreams()
-			if err != nil {
-				logger.Error().Err(err.Err).Msg(err.Message)
-			}
-			errw := obsClient.SyncStreams()
-			if errw != nil {
-				logger.Error().Err(errw.Err).Msg(err.Message)
-			}
+			logSyncErrors(logger, mediamtxClient.SyncStreams(), obsClient.SyncStreams())
 		}
 	}()
 
 	logger.Info().Msg("Starting Active Stream Rotation")
 	c := time.Tick(30 * time.Second)
 	for range c {
-		err := obsClient.RotateActiveStream()
-		if err != nil {
+		if err := obsClient.RotateActiveStream(); err != nil {
 			logger.Error().Err(err.Err).Msg(err.Message)
 		}
+	}
+}
+
+// logSyncErrors logs MediaMTX and OBS sync failures independently so a nil
+// MediaMTX result is never read when only OBS fails (issue #4).
+func logSyncErrors(l zerolog.Logger, mtxErr *mediamtx.ClientError, obsErr *obs.ClientError) {
+	if mtxErr != nil {
+		l.Error().Err(mtxErr.Err).Msg(mtxErr.Message)
+	}
+	if obsErr != nil {
+		l.Error().Err(obsErr.Err).Msg(obsErr.Message)
 	}
 }
